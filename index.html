@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b1320" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Synthesia Grimoire" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <title>Synthesia Grimoire: Astral Alchemist</title>
+    <!-- Critical inline anti-FOUC shell: prevents any unstyled white flash before stylesheet/canvas boot -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #090614;
+        color: #fffaf0;
+      }
+      .hidden {
+        display: none !important;
+      }
+      #app {
+        opacity: 0;
+        transition: opacity 0.2s ease-out;
+      }
+      html.app-ready #app {
+        opacity: 1;
+      }
+    </style>
+    <link rel="stylesheet" href="/src/styles/main.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- PixiJS WebGL 2.0 Game Canvas Container -->
+      <div id="game-stage"></div>
+      <div id="stage-vignette" aria-hidden="true"></div>
+
+      <!-- Cinematic Boss Intro Banner -->
+      <div id="boss-intro-banner" class="hidden" aria-hidden="true">
+        <div class="boss-intro-line"></div>
+        <span class="boss-intro-kicker" id="boss-intro-subtitle">SPECTRAL OBSIDIAN KNIGHT</span>
+        <h2 class="boss-intro-name" id="boss-intro-name">MALAKOR, THE HOLLOW WARDEN</h2>
+        <div class="boss-intro-line"></div>
+      </div>
+
+      <!-- Stage Clear / Boss Defeat Summary Overlay -->
+      <div id="stage-clear-overlay" class="modal-backdrop hidden" aria-hidden="true">
+        <section class="stage-clear-card storybook-panel">
+          <div class="storybook-corner tl"></div>
+          <div class="storybook-corner tr"></div>
+          <div class="storybook-corner bl"></div>
+          <div class="storybook-corner br"></div>
+          <div class="stage-clear-inner">
+            <div class="stage-clear-top">
+              <div>
+                <span class="storybook-kicker" id="clear-kicker">SANCTUM PURIFIED</span>
+                <h2 class="stage-clear-title" id="clear-boss-name">Malakor, The Hollow Warden</h2>
+                <p class="stage-clear-biome" id="clear-biome-name">Sunken Ossuary</p>
+              </div>
+              <div class="rank-wax-seal rank-S" id="clear-rank-seal">S</div>
+            </div>
+            <div class="clear-stats-grid">
+              <div class="clear-stat-box">
+                <span class="clear-stat-lbl">CLEAR TIME</span>
+                <strong id="clear-time">0:42</strong>
+              </div>
+              <div class="clear-stat-box">
+                <span class="clear-stat-lbl">MAX COMBO</span>
+                <strong id="clear-combo">24×</strong>
+              </div>
+              <div class="clear-stat-box">
+                <span class="clear-stat-lbl">WAND PARRIES</span>
+                <strong id="clear-parries">3</strong>
+              </div>
+              <div class="clear-stat-box">
+                <span class="clear-stat-lbl">TOTAL DMG</span>
+                <strong id="clear-damage">1,450</strong>
+              </div>
+            </div>
+            <div class="clear-rewards-row" id="clear-rewards-row"></div>
+            <div class="stage-clear-actions">
+              <button id="btn-clear-next-spire" class="wax-seal-cta hidden">✦ Ascend to Floor 2</button>
+              <button id="btn-clear-rematch" class="btn-primary">⚔ Rematch Boss</button>
+              <button id="btn-clear-continue" class="btn-secondary">Continue Exploring</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Astral Summon Gacha Cinematic Overlay (Kling AI Video + Rarity Glow) -->
+      <div id="gacha-summon-overlay" class="summon-overlay hidden" aria-hidden="true">
+        <video
+          id="gacha-summon-video"
+          class="summon-video"
+          muted
+          playsinline
+          preload="auto"
+        ></video>
+        <div id="gacha-summon-tint" class="summon-rarity-tint"></div>
+        <div class="summon-caption">
+          <span class="summon-kicker">ASTRAL RELIQUARY CONJURATION</span>
+          <strong id="gacha-summon-rarity-label">INVOKING STARLIGHT...</strong>
+          <span class="summon-skip-hint">Click anywhere to reveal ▸</span>
+        </div>
+      </div>
+
+      <!-- 2-Frame Manga Black/White Impact Flash Layer -->
+      <div id="manga-flash-overlay" class="hidden"></div>
+
+      <!-- Anime Cut-In Banner (Supports Kling AI Master Video + Dynamic Element Shader Tint) -->
+      <div id="anime-cutin" class="hidden" aria-hidden="true">
+        <div class="cutin-backdrop"></div>
+        <div class="cutin-band">
+          <div class="cutin-speedlines"></div>
+          <video
+            id="cutin-video"
+            class="cutin-media hidden"
+            muted
+            playsinline
+            preload="auto"
+          ></video>
+          <img id="cutin-portrait" class="cutin-media" alt="Aurelius Cut-In" />
+          <div class="cutin-element-tint"></div>
+          <div class="cutin-text">
+            <span id="cutin-subtitle" class="cutin-kicker">MAGIC FUSION</span>
+            <h2 id="cutin-title">INFERNO VORTEX</h2>
+            <div id="cutin-elements" class="cutin-pair">PYRO × AERO</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top HUD — Storybook Astral Atelier -->
+      <header id="hud-top">
+        <div class="hud-left-cluster">
+          <div class="portrait-medallion" id="hud-portrait-btn" title="Aurelius — Modern Enchanter">
+            <img id="hud-aurelius-img" alt="Aurelius" />
+            <span class="level-wax-badge" id="hud-level">Lv.1</span>
+          </div>
+
+          <div class="ribbon-gauges">
+            <!-- Tapered Crystal Ribbon: HP -->
+            <div class="ribbon-row">
+              <span class="ribbon-label hp-label">VIT</span>
+              <div class="tapered-ribbon hp-ribbon">
+                <div class="ribbon-fill hp-fill" id="hp-fill"></div>
+                <div class="ribbon-shield-fill" id="shield-fill"></div>
+                <span class="ribbon-value" id="hp-text">150 / 150</span>
+              </div>
+            </div>
+            <!-- Tapered Crystal Ribbon: Aether -->
+            <div class="ribbon-row">
+              <span class="ribbon-label aether-label">AET</span>
+              <div class="tapered-ribbon aether-ribbon">
+                <div class="ribbon-fill aether-fill" id="aether-fill"></div>
+                <span class="ribbon-value" id="aether-text">60 / 100</span>
+              </div>
+            </div>
+            <!-- EXP + Active Elements + Pet Strip -->
+            <div class="hud-substrip">
+              <div class="mini-exp-bar"><div id="exp-fill"></div></div>
+              <div class="active-elements-pill" id="hud-active-elements"></div>
+              <div class="pet-mini-pill" id="hud-active-pet"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Biome Banner & Boss Health + Stagger Bar -->
+        <div class="hud-center-cluster">
+          <div class="biome-ribbon" id="hud-biome-title">
+            <span class="biome-index" id="hud-biome-index">BIOME I</span>
+            <span class="biome-name" id="hud-biome-name">Sunken Ossuary</span>
+            <span class="wave-badge" id="hud-wave-status">ARENA</span>
+          </div>
+
+          <!-- Storybook Metroidvania 4-Room Minimap / Endless Spire Banner -->
+          <div id="room-minimap" class="room-minimap" title="Click any room to fast-travel across the biome"></div>
+
+          <div id="boss-hud" class="boss-hud hidden">
+            <div class="boss-header">
+              <span id="boss-name" class="boss-name">Malakor, The Hollow Warden</span>
+              <span id="boss-phase-tag" class="boss-phase-tag">PHASE I</span>
+            </div>
+            <div class="tapered-ribbon boss-hp-ribbon">
+              <div id="boss-hp-fill" class="ribbon-fill boss-hp-fill"></div>
+              <span id="boss-hp-text" class="ribbon-value">1200 / 1200</span>
+            </div>
+            <div class="boss-stagger-row">
+              <span class="stagger-label">STAGGER</span>
+              <div class="stagger-bar">
+                <div id="boss-stagger-fill" class="stagger-fill"></div>
+              </div>
+              <span id="boss-stagger-state" class="stagger-state">0%</span>
+            </div>
+          </div>
+
+          <div id="arena-floating-bar">
+            <button id="btn-summon-boss" class="wax-seal-pill">
+              ⚔ Challenge Biome Boss
+            </button>
+            <button id="btn-respawn-wave" class="enamel-pill">
+              ↻ New Wave
+            </button>
+            <div id="combo-counter" class="combo-pill hidden">
+              <span id="combo-num">0</span>
+              <span class="combo-lbl">CHAIN</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Currencies & Storybook Atelier Menu Seals -->
+        <div class="hud-right-cluster">
+          <div class="currency-pills">
+            <div class="currency-pill shards-pill" title="Starlight Shards (Gacha)">
+              <span class="cur-icon">✦</span>
+              <span id="hud-shards">1600</span>
+            </div>
+            <div class="currency-pill dew-pill" title="Soul Dew (Pet Evolution)">
+              <span class="cur-icon">❖</span>
+              <span id="hud-dew">20</span>
+            </div>
+            <div class="currency-pill ap-pill" title="Astral Points (Skill Tree)">
+              <span class="cur-icon">★</span>
+              <span id="hud-ap">3 AP</span>
+            </div>
+          </div>
+
+          <div class="mobile-quick-bar" id="mobile-quick-bar">
+            <button class="enamel-btn wax-accent" data-panel="gacha" title="Starlight Summon">
+              <span>✦ Summon</span>
+            </button>
+            <button class="enamel-btn" id="btn-mobile-menu" aria-expanded="false" title="Open Atelier Menu">
+              <span>☰ Menu</span>
+            </button>
+            <button class="enamel-btn icon-only" id="btn-audio-toggle-mobile" title="Toggle Web Audio Synth">
+              🔊
+            </button>
+          </div>
+
+          <nav class="atelier-toolbar" id="atelier-toolbar">
+            <button class="enamel-btn" data-panel="elements" title="Element Synthesis & Fusion Matrix">
+              <span>Elements</span>
+            </button>
+            <button class="enamel-btn" data-panel="skills" title="6 Element Skill Trees (48 Skills)">
+              <span>Grimoire</span>
+            </button>
+            <button class="enamel-btn" data-panel="equipment" title="Equipment & Glamour Transmog">
+              <span>Atelier</span>
+            </button>
+            <button class="enamel-btn" data-panel="pets" title="Arcane Familiars">
+              <span>Pets</span>
+            </button>
+            <button class="enamel-btn wax-accent" data-panel="gacha" title="Astral Gacha">
+              <span>Summon</span>
+            </button>
+            <button class="enamel-btn" data-panel="biomes" title="5 Biomes & Boss Arena">
+              <span>Biomes</span>
+            </button>
+            <button class="enamel-btn install-enamel-btn" id="btn-install-hud" data-pwa-install title="Install Synthesia Grimoire App (PWA)">
+              <span>⬇ Install</span>
+            </button>
+            <button class="enamel-btn icon-only" id="btn-audio-toggle" title="Toggle Web Audio Synth">
+              🔊
+            </button>
+            <button class="enamel-btn icon-only" data-panel="save" title="Save / Export / Controls">
+              ⚙
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <!-- Mobile Landscape Touch Controls -->
+      <div id="touch-controls">
+        <!-- Bottom-Left: Floating Astral Compass -->
+        <div id="astral-compass-zone" class="compass-zone">
+          <div id="astral-compass-base" class="compass-base">
+            <div class="compass-ring"></div>
+            <span class="compass-dir dir-n">UP</span>
+            <span class="compass-dir dir-s">POGO</span>
+            <span class="compass-dir dir-w">‹</span>
+            <span class="compass-dir dir-e">›</span>
+            <div id="astral-compass-knob" class="compass-knob">
+              <img src="./assets/ui/controls/ctrl_compass.webp" alt="" class="compass-knob-img" draggable="false" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-Right: JRPG Action Arc (100% Unified Hand-Painted RPG Emblems) -->
+        <div id="action-arc-zone" class="action-arc-zone">
+          <button id="btn-heal" class="arc-btn btn-heal" data-action="heal">
+            <img src="./assets/ui/controls/ctrl_heal.webp" alt="" class="arc-emblem" draggable="false" />
+            <span class="arc-lbl">FOCUS</span>
+            <div class="arc-cooldown-mask"></div>
+          </button>
+          <button id="btn-spell-a" class="arc-btn btn-spell-a" data-action="spellA">
+            <span class="arc-tier-pill" id="tier-spell-a">T1</span>
+            <span class="arc-medallion" id="lbl-spell-a-icon"></span>
+            <span class="arc-lbl" id="lbl-spell-a">SPELL A</span>
+            <span class="arc-key">Q / J</span>
+            <div class="arc-cooldown-mask" id="cd-spell-a"></div>
+          </button>
+          <button id="btn-spell-b" class="arc-btn btn-spell-b" data-action="spellB">
+            <span class="arc-tier-pill" id="tier-spell-b">T1</span>
+            <span class="arc-medallion" id="lbl-spell-b-icon"></span>
+            <span class="arc-lbl" id="lbl-spell-b">SPELL B</span>
+            <span class="arc-key">E / K</span>
+            <div class="arc-cooldown-mask" id="cd-spell-b"></div>
+          </button>
+          <button id="btn-fusion" class="arc-btn btn-fusion" data-action="fusion">
+            <img src="./assets/ui/controls/ctrl_fusion.webp" alt="" class="arc-emblem arc-emblem-lg" draggable="false" />
+            <span class="arc-lbl" id="lbl-fusion">FUSION</span>
+            <span class="arc-key">R / U</span>
+            <div class="arc-cooldown-mask" id="cd-fusion"></div>
+          </button>
+          <button id="btn-dash" class="arc-btn btn-dash" data-action="dash">
+            <img src="./assets/ui/controls/ctrl_dash.webp" alt="" class="arc-emblem" draggable="false" />
+            <span class="arc-lbl">DASH</span>
+            <span class="arc-key">Shift</span>
+            <div class="arc-cooldown-mask" id="cd-dash"></div>
+          </button>
+          <button id="btn-jump" class="arc-btn btn-jump" data-action="jump">
+            <img src="./assets/ui/controls/ctrl_jump.webp" alt="" class="arc-emblem" draggable="false" />
+            <span class="arc-lbl">JUMP</span>
+            <span class="arc-key">Space</span>
+          </button>
+          <!-- Primary Anchor: Large Wand Slash -->
+          <button id="btn-slash" class="arc-btn btn-slash" data-action="slash">
+            <img src="./assets/ui/controls/ctrl_slash.webp" alt="" class="arc-emblem arc-emblem-xl" draggable="false" />
+            <span class="arc-lbl">SLASH</span>
+            <span class="arc-key">Z / Click</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Hold-to-Chant Tier I–IV Arcane Casting Gauge -->
+      <div id="chant-hud" class="chant-hud hidden" aria-hidden="true">
+        <div class="chant-head">
+          <span id="chant-element-badge" class="chant-tier-badge">TIER I</span>
+          <strong id="chant-spell-name" class="chant-spell-name">FIRE BALL</strong>
+          <span id="chant-cost" class="chant-cost-pill">12 AET</span>
+        </div>
+        <div class="chant-bar-track">
+          <div id="chant-fill" class="chant-bar-fill"></div>
+        </div>
+        <div class="chant-pips" id="chant-pips">
+          <span class="chant-pip" data-pip="1">I</span>
+          <span class="chant-pip" data-pip="2">II</span>
+          <span class="chant-pip" data-pip="3">III</span>
+          <span class="chant-pip" data-pip="4">IV</span>
+        </div>
+      </div>
+
+      <!-- Desktop Keybind Hint Strip -->
+      <div id="desktop-hints">
+        <span><b>A/D</b> Move</span>
+        <span><b>W/S + Z</b> Up/Pogo/Parry</span>
+        <span><b>Space</b> Jump · <b>S+Space</b> Drop</span>
+        <span><b>Shift</b> Dash</span>
+        <span><b>Q / E (Hold)</b> Tier I–IV Magic</span>
+        <span><b>R</b> Fusion</span>
+        <span><b>F (Hold)</b> Heal</span>
+        <span><b>1–6</b> Elements</span>
+      </div>
+
+      <!-- Storybook Parchment Modal Drawer -->
+      <div id="atelier-modal-backdrop" class="modal-backdrop hidden">
+        <section id="atelier-modal" class="storybook-panel">
+          <div class="storybook-corner tl"></div>
+          <div class="storybook-corner tr"></div>
+          <div class="storybook-corner bl"></div>
+          <div class="storybook-corner br"></div>
+
+          <header class="storybook-header">
+            <div class="storybook-title-wrap">
+              <span class="storybook-kicker" id="modal-kicker">ASTRAL GRIMOIRE</span>
+              <h1 id="modal-title">Atelier</h1>
+            </div>
+            <div id="modal-header-extra" class="modal-header-extra"></div>
+            <button id="modal-close-btn" class="wax-close-btn" aria-label="Close">✕</button>
+          </header>
+
+          <div id="modal-body" class="storybook-body"></div>
+        </section>
+      </div>
+
+      <!-- Title / Start Overlay -->
+      <div id="title-screen" class="title-screen">
+        <div class="title-card storybook-panel">
+          <div class="title-hero-art">
+            <img id="title-aurelius-art" alt="Aurelius, The Modern Enchanter" />
+            <div class="title-magic-halo"></div>
+          </div>
+          <div class="title-content">
+            <span class="storybook-kicker">ASTRAL ALCHEMIST EDITION</span>
+            <h1 class="title-logo">Synthesia Grimoire</h1>
+            <p class="title-tagline">
+              Tight 60 Hz action-platforming, Aggressive Aether Siphoning, 4-Tier Magic Circles,
+              15 Elemental Fusions, 48 Skills, 6 Evolving Familiars &amp; 5 Multi-Phase Bosses.
+            </p>
+            <div class="title-actions">
+              <button id="btn-start-game" class="wax-seal-cta">
+                ✦ Enter the Sunken Ossuary
+              </button>
+              <button id="btn-install-title" class="install-pwa-cta" data-pwa-install title="Install Synthesia Grimoire as an App (PWA)">
+                ⬇ Install App
+              </button>
+            </div>
+            <p class="title-controls-note">
+              Desktop: WASD/Arrows + Space + Shift + Z/Click (Slash) + Q/E/R (Spells/Fusion) + F (Heal) · Mobile Landscape Multi-Touch Supported
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div id="toast-container"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
